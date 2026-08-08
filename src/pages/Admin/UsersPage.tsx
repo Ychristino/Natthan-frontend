@@ -1,28 +1,27 @@
 import { useState, useEffect, useCallback } from 'react';
 import { authApi } from '@/services/api/auth.api';
 import { PageHeader } from '@/components/shared';
-import { SearchInput, FilterChips } from '@/components/ui';
-import type { User } from '@/types/auth';
+import { Button, SearchInput, FilterChips, Modal } from '@/components/ui';
+import type { User, UserRole } from '@/types/auth';
 
-const ROLES = ['admin', 'manager', 'user', 'visitor'] as const;
-type Role = typeof ROLES[number];
+const ROLES: UserRole[] = ['admin', 'employee', 'visitor'];
 
-const ROLE_LABELS: Record<Role, string> = {
-  admin: 'Admin', manager: 'Gerente', user: 'Usuário', visitor: 'Visitante',
+const ROLE_LABELS: Record<UserRole, string> = {
+  admin:    'Admin',
+  employee: 'Funcionário',
+  visitor:  'Visitante',
 };
 
-const ROLE_BADGE: Record<Role, string> = {
-  admin:   'bg-red-100 text-red-700',
-  manager: 'bg-blue-100 text-blue-700',
-  user:    'bg-green-100 text-green-700',
-  visitor: 'bg-trail-100 text-trail-600',
+const ROLE_BADGE: Record<UserRole, string> = {
+  admin:    'bg-red-100 text-red-700',
+  employee: 'bg-blue-100 text-blue-700',
+  visitor:  'bg-trail-100 text-trail-600',
 };
 
 const ROLE_CHIPS = [
-  { label: 'Admin',     value: 'admin',   activeClass: 'bg-red-600 border-red-600 text-white' },
-  { label: 'Gerente',   value: 'manager', activeClass: 'bg-blue-600 border-blue-600 text-white' },
-  { label: 'Usuário',   value: 'user',    activeClass: 'bg-green-600 border-green-600 text-white' },
-  { label: 'Visitante', value: 'visitor', activeClass: 'bg-trail-500 border-trail-500 text-white' },
+  { label: 'Admin',       value: 'admin',    activeClass: 'bg-red-600 border-red-600 text-white' },
+  { label: 'Funcionário', value: 'employee', activeClass: 'bg-blue-600 border-blue-600 text-white' },
+  { label: 'Visitante',   value: 'visitor',  activeClass: 'bg-trail-500 border-trail-500 text-white' },
 ];
 
 export default function UsersPage() {
@@ -34,17 +33,18 @@ export default function UsersPage() {
   const [roleFilter,   setRoleFilter]   = useState('');
   const [showInactive, setShowInactive] = useState(false);
   const [updatingId,   setUpdatingId]   = useState<string | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<User | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const data = await authApi.listUsers({
-        name: search,
-        role: roleFilter,
+        name:   search,
+        role:   roleFilter,
         active: showInactive ? 'false' : 'true',
-        page: 1,
-        limit: 50,
+        page:   1,
+        limit:  50,
       });
       setUsers(data.data ?? []);
       setTotal(data.total);
@@ -57,13 +57,31 @@ export default function UsersPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const handleRoleChange = async (userId: string, newRole: string) => {
-    setUpdatingId(userId);
+  const handleRoleChange = async (user: User, newRole: UserRole) => {
+    if (user.role === newRole) return;
+    setUpdatingId(user.id);
     try {
-      const updated = await authApi.updateUserRole(userId, newRole);
-      setUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)));
+      await authApi.removeRole(user.id, user.role);
+      const updated = await authApi.addRole(user.id, newRole);
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? updated : u)));
     } catch {
       setError('Erro ao atualizar permissão.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleDeactivate = async () => {
+    if (!deactivateTarget) return;
+    setUpdatingId(deactivateTarget.id);
+    try {
+      await authApi.deactivateUser(deactivateTarget.id);
+      setUsers((prev) => prev.filter((u) => u.id !== deactivateTarget.id));
+      setTotal((t) => t - 1);
+      setDeactivateTarget(null);
+    } catch {
+      setError('Erro ao desativar usuário.');
+      setDeactivateTarget(null);
     } finally {
       setUpdatingId(null);
     }
@@ -89,7 +107,6 @@ export default function UsersPage() {
         subtitle={`${total} usuário${total !== 1 ? 's' : ''}${showInactive ? ' inativos' : ''}`}
       />
 
-      {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <SearchInput
           value={search}
@@ -106,7 +123,6 @@ export default function UsersPage() {
         )}
       </div>
 
-      {/* Toggle inativos */}
       <div className="flex items-center gap-2 mb-6">
         <button
           type="button"
@@ -152,9 +168,7 @@ export default function UsersPage() {
                 <th className="text-left px-5 py-3.5 font-semibold text-trail-500 uppercase tracking-wide text-xs">Usuário</th>
                 <th className="text-left px-5 py-3.5 font-semibold text-trail-500 uppercase tracking-wide text-xs hidden sm:table-cell">Email</th>
                 <th className="text-left px-5 py-3.5 font-semibold text-trail-500 uppercase tracking-wide text-xs">Perfil</th>
-                <th className="text-left px-5 py-3.5 font-semibold text-trail-500 uppercase tracking-wide text-xs">
-                  {showInactive ? 'Ação' : 'Alterar para'}
-                </th>
+                <th className="text-left px-5 py-3.5 font-semibold text-trail-500 uppercase tracking-wide text-xs">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-trail-100">
@@ -176,8 +190,8 @@ export default function UsersPage() {
                   <td className="px-5 py-3.5 font-medium text-trail-900">{u.username}</td>
                   <td className="px-5 py-3.5 text-trail-500 hidden sm:table-cell">{u.email}</td>
                   <td className="px-5 py-3.5">
-                    <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold ${ROLE_BADGE[u.role as Role] ?? ''}`}>
-                      {ROLE_LABELS[u.role as Role] ?? u.role}
+                    <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold ${ROLE_BADGE[u.role as UserRole] ?? ''}`}>
+                      {ROLE_LABELS[u.role as UserRole] ?? u.role}
                     </span>
                   </td>
                   <td className="px-5 py-3.5">
@@ -195,15 +209,22 @@ export default function UsersPage() {
                         )}
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <select
-                          defaultValue={u.role}
+                          value={u.role}
                           disabled={updatingId === u.id}
-                          onChange={(e) => handleRoleChange(u.id, e.target.value)}
+                          onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
                           className="px-2.5 py-1.5 text-xs border-2 border-trail-300 rounded-lg focus:outline-none focus:border-copper-500 bg-white disabled:opacity-50 transition-colors"
                         >
                           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
                         </select>
+                        <button
+                          onClick={() => setDeactivateTarget(u)}
+                          disabled={updatingId === u.id}
+                          className="text-xs text-red-400 hover:text-red-600 font-semibold disabled:opacity-50"
+                        >
+                          Desativar
+                        </button>
                         {updatingId === u.id && (
                           <span className="animate-spin h-4 w-4 border-2 border-copper-500/30 border-t-copper-500 rounded-full" />
                         )}
@@ -216,6 +237,24 @@ export default function UsersPage() {
           </table>
         </div>
       )}
+
+      <Modal
+        isOpen={!!deactivateTarget}
+        onClose={() => setDeactivateTarget(null)}
+        title="Desativar usuário"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeactivateTarget(null)}>Cancelar</Button>
+            <Button variant="danger" onClick={handleDeactivate} loading={updatingId === deactivateTarget?.id}>
+              Desativar
+            </Button>
+          </>
+        }
+      >
+        Tem certeza que deseja desativar o usuário{' '}
+        <strong className="text-trail-900">{deactivateTarget?.username}</strong>?
+        O acesso será bloqueado imediatamente.
+      </Modal>
     </div>
   );
 }

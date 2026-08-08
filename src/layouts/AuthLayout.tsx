@@ -5,14 +5,16 @@ export default function AuthLayout() {
     <div
       className="min-h-screen flex items-center justify-center p-6"
       style={{
-        backgroundColor: '#f0ebe0',
+        backgroundColor: '#0e0f12',
         backgroundImage: `
+          radial-gradient(ellipse at 15% 85%, rgba(234, 88, 12, 0.12) 0%, transparent 55%),
+          radial-gradient(ellipse at 85% 15%, rgba(249, 115, 22, 0.07) 0%, transparent 50%),
           repeating-linear-gradient(
-            -55deg,
+            -45deg,
             transparent,
-            transparent 18px,
-            rgba(0,0,0,0.028) 18px,
-            rgba(0,0,0,0.028) 20px
+            transparent 24px,
+            rgba(255,255,255,0.012) 24px,
+            rgba(255,255,255,0.012) 25px
           )
         `,
       }}

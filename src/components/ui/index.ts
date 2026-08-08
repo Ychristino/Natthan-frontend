@@ -5,4 +5,7 @@ export { Modal } from './Modal';
 export { SearchInput } from './SearchInput';
 export { FilterChips } from './FilterChips';
 export { MaskedInput } from './MaskedInput';
+export { DocumentInput } from './DocumentInput';
+export { MonetaryInput } from './MonetaryInput';
 export { CategoryPicker } from './CategoryPicker';
+export { SearchableSelect } from './SearchableSelect';

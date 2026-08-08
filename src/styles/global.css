@@ -6,4 +6,46 @@
   body {
     @apply font-sans bg-trail-100 text-trail-900 antialiased;
   }
+
+  ::selection {
+    @apply bg-copper-500/20 text-copper-900;
+  }
+
+  /* Thin scrollbars throughout */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c2410c33 transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: #c2410c33;
+    border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: #c2410c66;
+  }
+}
+
+@layer components {
+  /* Shared field focus glow — apply via JS class or Tailwind focus: */
+  .field-base {
+    @apply w-full px-3 py-2.5 text-sm rounded-md bg-white text-trail-900
+           border border-trail-300 placeholder-trail-400
+           transition-all duration-150 outline-none;
+  }
+  .field-base:focus {
+    @apply border-copper-500 shadow-glow-copper;
+  }
+  .field-error {
+    @apply border-red-500;
+  }
+  .field-error:focus {
+    @apply border-red-500 shadow-glow-red;
+  }
 }

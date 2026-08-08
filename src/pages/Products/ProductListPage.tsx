@@ -66,12 +66,12 @@ export default function ProductListPage() {
       </div>
 
       {error && (
-        <div className="bg-red-50 border-2 border-red-200 text-red-700 text-sm rounded-lg px-4 py-3 mb-4 font-medium">
+        <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-3 mb-4 font-medium">
           {error}
         </div>
       )}
 
-      <div className="bg-white rounded shadow-sm overflow-hidden" style={{ borderLeft: '4px solid #ea580c' }}>
+      <div className="bg-white rounded-xl shadow-card border border-trail-200 overflow-hidden" style={{ borderLeft: '3px solid #ea580c' }}>
         {loading ? <LoadingSpinner /> : products.length === 0 ? (
           <div className="text-center py-12 text-trail-400 text-sm font-display tracking-wide uppercase">
             Nenhum produto encontrado.

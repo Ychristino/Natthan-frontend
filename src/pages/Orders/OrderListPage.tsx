@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ordersApi } from '@/services/api/orders.api';
+import { useAuthStore } from '@/store/auth.store';
 import { PageHeader } from '@/components/shared';
-import { SearchInput, FilterChips } from '@/components/ui';
+import { Button, SearchInput, FilterChips, Modal } from '@/components/ui';
 import type { ServiceOrder, OrderStatus } from '@/types/order';
-
-// ─── Status config ────────────────────────────────────────────────────────────
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   open:        'Aberta',
@@ -27,8 +27,6 @@ const STATUS_CHIPS = [
   { label: 'Cancelada',     value: 'cancelled',   activeClass: 'bg-red-600 border-red-600 text-white' },
 ];
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
@@ -40,17 +38,21 @@ function fmtDateTime(iso: string) {
   });
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
 export default function OrderListPage() {
-  const [orders,   setOrders]   = useState<ServiceOrder[]>([]);
-  const [total,    setTotal]    = useState(0);
-  const [loading,  setLoading]  = useState(true);
-  const [error,    setError]    = useState<string | null>(null);
-  const [search,   setSearch]   = useState('');
-  const [status,   setStatus]   = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo,   setDateTo]   = useState('');
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+  const isVisitor = user?.role === 'visitor';
+
+  const [orders,       setOrders]       = useState<ServiceOrder[]>([]);
+  const [total,        setTotal]        = useState(0);
+  const [loading,      setLoading]      = useState(true);
+  const [error,        setError]        = useState<string | null>(null);
+  const [search,       setSearch]       = useState('');
+  const [status,       setStatus]       = useState('');
+  const [dateFrom,     setDateFrom]     = useState('');
+  const [dateTo,       setDateTo]       = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<ServiceOrder | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,6 +70,21 @@ export default function OrderListPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleteLoading(true);
+    try {
+      await ordersApi.delete(deleteTarget.id);
+      setDeleteTarget(null);
+      load();
+    } catch {
+      setError('Erro ao remover ordem de serviço.');
+      setDeleteTarget(null);
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   const handleClearDates = () => { setDateFrom(''); setDateTo(''); };
 
   return (
@@ -75,9 +92,13 @@ export default function OrderListPage() {
       <PageHeader
         title="Ordens de Serviço"
         subtitle={`${total} ordem${total !== 1 ? 's' : ''}`}
+        action={
+          !isVisitor
+            ? <Button onClick={() => navigate('/orders/new')}>+ Nova OS</Button>
+            : undefined
+        }
       />
 
-      {/* Linha 1: busca + chips de status */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <SearchInput
           value={search}
@@ -93,7 +114,6 @@ export default function OrderListPage() {
         />
       </div>
 
-      {/* Linha 2: filtro de período */}
       <div className="flex flex-wrap items-end gap-3 mb-6">
         <div className="flex flex-col gap-1">
           <label className="text-xs font-semibold text-trail-500 uppercase tracking-wide">De</label>
@@ -145,12 +165,13 @@ export default function OrderListPage() {
                 <th className="text-left px-5 py-3.5 font-semibold text-trail-500 uppercase tracking-wide text-xs">Status</th>
                 <th className="text-left px-5 py-3.5 font-semibold text-trail-500 uppercase tracking-wide text-xs hidden sm:table-cell">Entrada</th>
                 <th className="text-left px-5 py-3.5 font-semibold text-trail-500 uppercase tracking-wide text-xs hidden lg:table-cell">Saída</th>
+                {!isVisitor && <th className="px-5 py-3.5" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-trail-100">
               {orders.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="text-center py-12 text-trail-400">
+                  <td colSpan={isVisitor ? 6 : 7} className="text-center py-12 text-trail-400">
                     <div className="flex flex-col items-center gap-2">
                       <svg className="w-8 h-8 text-trail-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
@@ -163,7 +184,6 @@ export default function OrderListPage() {
               )}
               {orders.map((o) => (
                 <tr key={o.id} className="hover:bg-trail-50/60 transition-colors">
-                  {/* ID resumido */}
                   <td className="px-5 py-3.5 font-mono text-xs text-trail-500">
                     {o.id.slice(0, 8).toUpperCase()}
                   </td>
@@ -184,12 +204,27 @@ export default function OrderListPage() {
                   <td className="px-5 py-3.5 text-trail-500 text-xs hidden lg:table-cell whitespace-nowrap">
                     {o.exit_date ? fmtDate(o.exit_date) : <span className="text-trail-300">—</span>}
                   </td>
+                  {!isVisitor && (
+                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <button
+                        onClick={() => navigate(`/orders/${o.id}/edit`)}
+                        className="text-xs text-copper-600 hover:text-copper-700 font-semibold mr-4"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(o)}
+                        className="text-xs text-red-400 hover:text-red-600 font-semibold"
+                      >
+                        Remover
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
 
-          {/* Rodapé com resumo do período se filtrado */}
           {(dateFrom || dateTo) && orders.length > 0 && (
             <div className="px-5 py-3 bg-trail-50 border-t border-trail-200 text-xs text-trail-500">
               {dateFrom && dateTo
@@ -202,6 +237,22 @@ export default function OrderListPage() {
           )}
         </div>
       )}
+
+      <Modal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title="Remover ordem de serviço"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>Cancelar</Button>
+            <Button variant="danger" onClick={handleDelete} loading={deleteLoading}>Remover</Button>
+          </>
+        }
+      >
+        Tem certeza que deseja remover a ordem{' '}
+        <strong className="text-trail-900">{deleteTarget?.id.slice(0, 8).toUpperCase()}</strong>?
+        Esta ação não pode ser desfeita.
+      </Modal>
     </div>
   );
 }

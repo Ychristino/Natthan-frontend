@@ -4,14 +4,12 @@ import type {
   CreateProductRequest,
   UpdateProductRequest,
   ProductListParams,
-  PaginatedResponse,
 } from '@/types';
+import type { PaginatedResponse } from '@/types';
 
 export const productsApi = {
-  list: (params: ProductListParams) =>
-    http
-      .get<PaginatedResponse<Product>>('/products', { params })
-      .then((r) => r.data),
+  list: (params: ProductListParams, signal?: AbortSignal) =>
+    http.get<PaginatedResponse<Product>>('/products', { params, signal }).then((r) => r.data),
 
   getById: (id: string) =>
     http.get<Product>(`/products/${id}`).then((r) => r.data),
@@ -22,5 +20,6 @@ export const productsApi = {
   update: (id: string, data: UpdateProductRequest) =>
     http.patch<Product>(`/products/${id}`, data).then((r) => r.data),
 
-  delete: (id: string) => http.delete(`/products/${id}`),
+  delete: (id: string) =>
+    http.delete(`/products/${id}`),
 };

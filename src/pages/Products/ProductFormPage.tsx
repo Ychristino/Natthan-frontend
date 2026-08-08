@@ -4,7 +4,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { productsApi } from '@/services/api/products.api';
 import { PageHeader, LoadingSpinner } from '@/components/shared';
-import { Button, Input, Textarea, CategoryPicker } from '@/components/ui';
+import { Button, Input, Textarea, MonetaryInput } from '@/components/ui';
 import { productSchema } from '@/types/product';
 import type { ProductFormData } from '@/types/product';
 
@@ -18,7 +18,7 @@ export default function ProductFormPage() {
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } =
     useForm<ProductFormData>({
       resolver: zodResolver(productSchema),
-      defaultValues: { category_id: '' },
+      defaultValues: { purchase_price: 0, sale_price: 0 },
     });
 
   useEffect(() => {
@@ -30,7 +30,6 @@ export default function ProductFormPage() {
         description:    p.description,
         purchase_price: p.purchase_price,
         sale_price:     p.sale_price,
-        category_id:    p.category_id,
       }))
       .catch(() => setServerError('Não foi possível carregar o produto.'))
       .finally(() => setLoadingProduct(false));
@@ -56,10 +55,10 @@ export default function ProductFormPage() {
         subtitle={isEditing ? 'Altere os dados do produto' : 'Preencha os dados abaixo'}
       />
 
-      <div className="bg-white rounded shadow-sm overflow-hidden max-w-2xl" style={{ borderLeft: '4px solid #ea580c' }}>
-        <div className="p-6">
+      <div className="bg-white rounded-xl shadow-card-md overflow-hidden border border-trail-200" style={{ borderLeft: '3px solid #ea580c' }}>
+        <div className="p-6 sm:p-8">
           {serverError && (
-            <div className="bg-red-50 border-2 border-red-200 text-red-700 text-sm rounded-md px-4 py-3 mb-5 font-medium">
+            <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-3 mb-6 font-medium">
               {serverError}
             </div>
           )}
@@ -73,25 +72,38 @@ export default function ProductFormPage() {
             <Textarea id="description" label="Descrição" placeholder="Descrição opcional"
               error={errors.description?.message} {...register('description')} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input id="purchase_price" label="Preço de custo (R$)" type="number" step="0.01" min="0" placeholder="0,00"
-                error={errors.purchase_price?.message} {...register('purchase_price')} />
-              <Input id="sale_price" label="Preço de venda (R$)" type="number" step="0.01" min="0.01" placeholder="0,00"
-                error={errors.sale_price?.message} {...register('sale_price')} />
+              <Controller
+                name="purchase_price"
+                control={control}
+                render={({ field }) => (
+                  <MonetaryInput
+                    id="purchase_price"
+                    label="Preço de custo"
+                    value={field.value ?? 0}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    ref={field.ref}
+                    error={errors.purchase_price?.message}
+                  />
+                )}
+              />
+              <Controller
+                name="sale_price"
+                control={control}
+                render={({ field }) => (
+                  <MonetaryInput
+                    id="sale_price"
+                    label="Preço de venda"
+                    value={field.value ?? 0}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    ref={field.ref}
+                    error={errors.sale_price?.message}
+                  />
+                )}
+              />
             </div>
-            <Controller
-              name="category_id"
-              control={control}
-              render={({ field }) => (
-                <CategoryPicker
-                  label="Categoria"
-                  value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  error={errors.category_id?.message}
-                />
-              )}
-            />
-            <div className="flex justify-end gap-3 pt-2 border-t-2 border-trail-100">
+            <div className="flex justify-end gap-3 pt-4 border-t border-trail-200">
               <Button type="button" variant="secondary" onClick={() => navigate('/products')}>Cancelar</Button>
               <Button type="submit" loading={isSubmitting}>
                 {isEditing ? 'Salvar alterações' : 'Criar produto'}
